@@ -1,0 +1,202 @@
+<script>
+let clientes = JSON.parse(localStorage.getItem("clientes")) || [];
+
+const nombre = document.getElementById("nombre");
+const deuda = document.getElementById("deuda");
+const lista = document.getElementById("lista");
+const abc = document.getElementById("abc");
+const modal = document.getElementById("modal");
+const guardados = document.getElementById("guardados");
+const busqueda = document.getElementById("busqueda");
+
+function save(){
+localStorage.setItem("clientes", JSON.stringify(clientes));
+}
+
+function fecha(){
+return new Date().toLocaleString();
+}
+
+function id(){ return Date.now() + Math.random(); }
+
+"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(l=>{
+let s=document.createElement("span");
+s.textContent=l;
+s.onclick=()=>filtrar(l);
+abc.appendChild(s);
+});
+
+function agregar(){
+if(!nombre.value || !deuda.value) return;
+
+let existente = clientes.find(c => c.n.toLowerCase() === nombre.value.toLowerCase());
+
+if(existente){
+let d = +deuda.value;
+existente.t += d;
+existente.r += d;
+existente.mov.push({t:"deuda", m:d, f:fecha()});
+}else{
+clientes.push({
+id:id(),
+n:nombre.value,
+t:+deuda.value,
+a:0,
+r:+deuda.value,
+mov:[{t:"deuda",m:+deuda.value,f:fecha()}]
+});
+}
+
+save();
+mostrar();
+}
+
+function mostrar(){
+lista.innerHTML="";
+
+let f = busqueda.value.toLowerCase();
+let filtrados = clientes.filter(c => c.n.toLowerCase().includes(f));
+filtrados.sort((a,b)=>a.n.localeCompare(b.n));
+
+let grupo={};
+
+filtrados.forEach(c=>{
+let l=c.n[0].toUpperCase();
+if(!grupo[l]) grupo[l]=[];
+grupo[l].push(c);
+});
+
+for(let l in grupo){
+lista.innerHTML+=`<h3>${l}</h3>`;
+
+grupo[l].forEach(c=>{
+lista.innerHTML+=`
+<div class="card">
+<b>${c.n}</b><br>
+Total: $${c.t}<br>
+Abonado: $${c.a}<br>
+Falta: $${c.r}<br>
+
+<input id="a${c.id}" type="number" placeholder="Abono">
+<button onclick="abonar('${c.id}')">💵 Abonar</button>
+
+<input id="d${c.id}" type="number" placeholder="Más deuda">
+<button onclick="masDeuda('${c.id}')">➕ Deuda</button>
+
+<button onclick="verHistorial('${c.id}')">📜 Historial</button>
+<button onclick="ticket('${c.id}')">🧾</button>
+<button onclick="borrarCliente('${c.id}')">🗑️</button>
+</div>`;
+});
+}
+}
+
+function abonar(id){
+let v = +document.getElementById("a"+id).value;
+if(!v) return;
+
+let c = clientes.find(x=>x.id==id);
+c.a += v;
+c.r -= v;
+c.mov.push({t:"abono",m:v,f:fecha()});
+
+save();
+mostrar();
+}
+
+function masDeuda(id){
+let v = +document.getElementById("d"+id).value;
+if(!v) return;
+
+let c = clientes.find(x=>x.id==id);
+c.t += v;
+c.r += v;
+c.mov.push({t:"deuda",m:v,f:fecha()});
+
+save();
+mostrar();
+}
+
+function borrarCliente(id){
+if(confirm("¿Eliminar cliente?")){
+clientes = clientes.filter(x=>x.id!=id);
+save();
+mostrar();
+}
+}
+
+function verHistorial(id){
+let c = clientes.find(x=>x.id==id);
+
+let html = `<h3>${c.n}</h3><hr>`;
+
+c.mov.forEach(m=>{
+html += `<p>${m.t} $${m.m}<br>${m.f}</p>`;
+});
+
+html += `<hr>Total restante: $${c.r}`;
+
+modal.style.display="flex";
+guardados.innerHTML = html;
+}
+
+function ticket(id){
+let c = clientes.find(x=>x.id==id);
+let w = window.open("");
+
+let html = `<h2>Tienda PRO MAX</h2><b>${c.n}</b><hr>`;
+
+c.mov.forEach(m=>{
+html += `<p>${m.t} $${m.m} - ${m.f}</p>`;
+});
+
+html += `<hr><b>Falta: $${c.r}</b>`;
+
+w.document.write(html);
+w.print();
+}
+
+function filtrar(l){
+busqueda.value="";
+lista.innerHTML="";
+clientes.filter(c=>c.n.startsWith(l)).forEach(c=>{
+lista.innerHTML += `<div class="card">${c.n} - $${c.r}</div>`;
+});
+}
+
+function verGuardados(){
+modal.style.display="flex";
+guardados.innerHTML="";
+
+clientes.forEach(c=>{
+guardados.innerHTML += `<div class="card"><b>${c.n}</b> debe $${c.r}</div>`;
+});
+}
+
+function cerrar(){
+modal.style.display="none";
+}
+
+function backup(){
+let blob = new Blob([JSON.stringify(clientes)], {type:"application/json"});
+let a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = "backup_clientes.json";
+a.click();
+}
+
+function restaurar(e){
+let file = e.target.files[0];
+let reader = new FileReader();
+
+reader.onload = function(){
+clientes = JSON.parse(reader.result);
+save();
+mostrar();
+};
+
+reader.readAsText(file);
+}
+
+mostrar();
+</script>
